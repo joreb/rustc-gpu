@@ -92,12 +92,25 @@ M2 starts only when a candidate reaches **5% of wall time** with a dense shape.
 Today's candidate is 36 times short. No amount of kernel tuning closes that
 gap, so the kernel is deferred rather than written and dressed up.
 
-Hardware is a second, separate limit on this machine: `wgpu` enumerates only
+The kernel was written anyway, to find out what the path around it costs, and
+run on one rented GPU: [m2-gpu.md](m2-gpu.md). The answer is a second, harder
+limit than the 0.14% share. At MIR sizes a whole solve is 2 to 126 µs of CPU
+work, while the kernel's upload, two submissions, two host syncs and read-back
+cost 1.0 to 1.7 ms on the same machine — **13x to 176x slower, with the GPU
+doing none of the work**. One convergence check per round forces a blocking
+round trip, and a faster GPU cannot shorten it. The design change implied
+there — several rounds per submission, or the whole fixed point behind one
+atomic flag on the device — is the only thing that could put this kernel in the
+same decade as the CPU solver, and even then the 5% gate stays unmet.
+
+Two hardware notes, both measured. On this laptop `wgpu` enumerates only
 `llvmpipe`, a software renderer on the CPU, so no wgpu timing from this box is a
-GPU number. The GPU present (GeForce GTX 1050, 4 GiB) is reachable by CUDA but
-has no Vulkan ICD in this WSL2 environment. Any future kernel measurement needs
-a machine where the adapter list contains hardware, or the owner's approval for
-a paid cloud GPU, which has not been requested.
+GPU number. On the rented RTX 2000 Ada the driver's Vulkan ICD is mounted and
+found by the loader but cannot initialise headless (`VK_ERROR_INITIALIZATION_FAILED`,
+`libnvidia-glcore` wants an X server symbol), so no hardware GPU number exists
+from that run either. Any future kernel measurement needs a machine whose
+adapter list contains hardware, checked with `vulkaninfo` before anything is
+built.
 
 ## Architecture
 
@@ -161,7 +174,7 @@ Decisions:
 | M0 | `dataflow-ref` oracle, random generator, differential tests | done: 300 random graphs match the naive solver, CI green |
 | M1 | Profile `rustc` on 20 crates, rank real hotspots | done: 20 crates measured, table in [m1-profile.md](m1-profile.md) |
 | Bench | Criterion benchmark at real MIR sizes, rounds to fixed point | done: `cargo bench`, baseline in [bench-baseline.md](bench-baseline.md) |
-| M2 | `wgpu` kernel for the top pass | deferred: gate not met, dataflow is 0.14% of wall time |
+| M2 | `wgpu` kernel for the top pass | kernel written and bit-identical to the oracle; timed on a rented GPU, no hardware adapter appeared, and the per-round sync floor is 13x worse than the CPU at MIR sizes: [m2-gpu.md](m2-gpu.md) |
 | M3 | Offline end-to-end driver over `-Z dump-mir` | not started; needs a pass worth running |
 | M4 | Public write-up | this document plus M1 |
 
@@ -173,5 +186,5 @@ Decisions:
 | Transfer cost swamps the win | Report bytes and total time separately; nothing is claimed that ignores them. |
 | `wgpu` overhead on small kernels | Report per-kernel launch cost; only offload above a size threshold. |
 | Prior art already did this | Reproduce or contradict with a published harness and hardware, cite them, do not pretend novelty. |
-| No hardware GPU adapter on the measurement machine | Stated; no wgpu number from this box is presented as a GPU number. |
+| No hardware GPU adapter on the measurement machine | Stated; no wgpu number from this box is presented as a GPU number. Rented hardware checked before timing, and the failure is published. |
 | Nightly-only integration rots | Offline path first; in-tree behind a nightly feature. |
