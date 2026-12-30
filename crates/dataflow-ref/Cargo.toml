@@ -1,0 +1,9 @@
+[package]
+name = "dataflow-ref"
+version = "0.0.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "CPU reference implementation of a dense dataflow solver, the oracle a GPU port must match bit for bit"
+
+[dependencies]
