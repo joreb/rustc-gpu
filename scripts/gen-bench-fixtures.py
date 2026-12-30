@@ -16,6 +16,7 @@ Usage: scripts/gen-bench-fixtures.py [--shapes scratch/shapes.json]
 
 import argparse
 import json
+import subprocess
 import zlib
 import re
 import sys
@@ -117,7 +118,11 @@ def main() -> int:
             )
         )
     lines += ["];", ""]
-    Path(args.out).write_text("\n".join(lines))
+    out = Path(args.out)
+    out.write_text("\n".join(lines))
+    # The generated table is long lines of adjacency; rustfmt keeps it under
+    # the project's formatting check without hand edits.
+    subprocess.run(["rustfmt", "--edition", "2021", str(out)], check=False)
     print(
         f"wrote {args.out}: {len(kept)} fixtures, {total} blocks, "
         f"max {max(f['blocks'] for f in kept)} blocks"

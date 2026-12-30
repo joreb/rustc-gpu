@@ -18,7 +18,7 @@ both. Neither holds at the sizes the compiler actually spends time in.
 
 ## What M1 measured
 
-Method and per-crate tables: [m1-profile.md](m1-profile.md). Medians over 18
+Method and per-crate tables: [m1-profile.md](m1-profile.md). Medians over 20
 crates, stock `rustc 1.99.1` (`58cf8f9c3`), `-Zself-profile`, release build.
 Shares are self time over the whole compile of that crate.
 
@@ -36,6 +36,23 @@ Shares are self time over the whole compile of that crate.
 (`borrowck_dataflow_borrows`, `..._maybe_inits`, `..._maybe_uninits`,
 `..._ever_inits`), so this is not an estimate. The dataflow a kernel would
 replace is one part in seven hundred of a compile.
+
+## The CPU baseline a kernel would have to beat
+
+`cargo bench --bench solver` runs both reference solvers over 12 function
+bodies taken from real MIR, from 8 to 504 basic blocks, with the body's local
+count as the fact universe. Full table in
+[bench-baseline.md](bench-baseline.md).
+
+| shape | round-robin | worklist |
+|---|---:|---:|
+| largest real body measured: 504 blocks, 550-fact universe | 949 µs | 12.7 ms |
+| all 12 bodies in one run (1196 blocks) | 958 µs | 14.5 ms |
+
+The largest body's bitsets are about 35 KiB each way, so a transfer at a few
+GB/s costs tens of microseconds against a sub-millisecond CPU solve. The
+transfer is not what kills this: the fraction of the compile is. Those 949 µs
+are spent once per large function body, while LLVM is 40% of the build.
 
 ## Retractions
 
@@ -142,7 +159,7 @@ Decisions:
 | Milestone | Content | State |
 |---|---|---|
 | M0 | `dataflow-ref` oracle, random generator, differential tests | done: 300 random graphs match the naive solver, CI green |
-| M1 | Profile `rustc` on 20 crates, rank real hotspots | done: 18 crates measured, 2 reported as not measured, table in [m1-profile.md](m1-profile.md) |
+| M1 | Profile `rustc` on 20 crates, rank real hotspots | done: 20 crates measured, table in [m1-profile.md](m1-profile.md) |
 | Bench | Criterion benchmark at real MIR sizes, rounds to fixed point | done: `cargo bench`, baseline in [bench-baseline.md](bench-baseline.md) |
 | M2 | `wgpu` kernel for the top pass | deferred: gate not met, dataflow is 0.14% of wall time |
 | M3 | Offline end-to-end driver over `-Z dump-mir` | not started; needs a pass worth running |

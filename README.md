@@ -20,14 +20,14 @@ Stage M1: measured, and the answer is no for the pass we expected.
 | `dataflow-ref`: dense bitset fixed-point solver, two solvers, differential tests against a naive set implementation | implemented, tested |
 | Random CFG generator for differential testing | implemented |
 | Criterion benchmark on real MIR shapes, rounds to fixed point | implemented, [baseline](docs/bench-baseline.md) |
-| Profiling `rustc` on 18 crates with `-Zself-profile` | done, [table](docs/m1-profile.md) |
+| Profiling `rustc` on 20 crates with `-Zself-profile` | done, [table](docs/m1-profile.md) |
 | `wgpu` kernel for one dataflow pass | deferred: the pass is 0.14% of compile time |
 | Offline driver over `-Z dump-mir` | not started |
 | GPU reachable from `wgpu` on the measurement machine | none, only a software adapter |
 
 The headline number, and the reason there is no kernel yet: the four dense
 bitset dataflow problems in the borrow checker are **0.14% of a compile**, median
-over 18 crates, max 0.62%. An infinitely fast kernel there saves 0.14% of a
+over 20 crates, max 0.62%. An infinitely fast kernel there saves 0.14% of a
 build while still paying the transfer. The design notes say what would change
 that, and nothing in the measurement does.
 

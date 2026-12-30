@@ -33,10 +33,15 @@ fn main() {
                 Ok(data) => {
                     // Which event kind each label came from: rustc reports the
                     // same vocabulary for passes, queries and generic activity.
-                    let mut kinds: std::collections::HashMap<String, std::collections::BTreeSet<String>> =
-                        std::collections::HashMap::new();
+                    let mut kinds: std::collections::HashMap<
+                        String,
+                        std::collections::BTreeSet<String>,
+                    > = std::collections::HashMap::new();
                     for ev in data.iter_full() {
-                        kinds.entry(ev.label.to_string()).or_default().insert(ev.event_kind.to_string());
+                        kinds
+                            .entry(ev.label.to_string())
+                            .or_default()
+                            .insert(ev.event_kind.to_string());
                     }
                     let analysis = data.perform_analysis();
                     let mut rows: Vec<serde_json::Value> = analysis

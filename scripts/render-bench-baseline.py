@@ -31,20 +31,16 @@ def main() -> int:
     estimates = {}
     for path in root.rglob("estimates.json"):
         rel = path.relative_to(root)
-        # <group>/<fixture>/<param>/new/estimates.json
+        # <group>/<fixture>/<param>/new/estimates.json, where criterion has
+        # turned the "/" in a label into "_". Baselines ("m1") sit next to
+        # "new" and are ignored.
         parts = rel.parts
         if len(parts) < 3 or parts[-2] != "new":
             continue
-        rest = parts[:-2]
-        if len(rest) == 3:
-            key = (rest[0], rest[1], rest[2])
-        elif len(rest) == 2:
-            key = (rest[0], "", rest[1])
-        else:
-            continue
-        estimates[key] = json.loads(path.read_text())
+        group, fixture = parts[0], parts[1]
+        estimates[(group, fixture)] = json.loads(path.read_text())
 
-    rustc = subprocess.run(["rustc", "-Vv"], capture_output=True, text=True).stdout.strip()
+    rustc = lm.rustc_version()
 
     L = []
     w = L.append
@@ -65,6 +61,11 @@ def main() -> int:
     w("  `gen`/`kill` sets are synthesised at about one fact per node, because loan")
     w("  sets are not recoverable from a MIR dump. Rounds are measured, not assumed.")
     w("")
+    w("Each timed iteration is a whole `solve` call: it allocates and fills a")
+    w("fresh solution from the graph, so the figure below is end-to-end solve,")
+    w("not the inner word loop. That is the number a kernel has to beat after")
+    w("paying its transfer, and the two have to be compared like for like.")
+    w("")
     w("| fixture | nodes | universe | round-robin rounds | worklist visits | round-robin | worklist |")
     w("|---|---:|---:|---:|---:|---:|---:|")
 
@@ -74,12 +75,10 @@ def main() -> int:
         return f"{ns/1e3:.2f} µs" if ns < 1e6 else f"{ns/1e6:.2f} ms"
 
     def mean_for(group, fixture):
-        for (g, f, _p), est in estimates.items():
-            if g == group and f == fixture:
-                return est["mean"]["point_estimate"]
-        return None
+        est = estimates.get((group, fixture.replace("/", "_")))
+        return None if est is None else est["mean"]["point_estimate"]
 
-    for fixture, r in rounds.items():
+    for fixture, r in sorted(rounds.items()):
         rr = mean_for("round_robin", fixture)
         wl = mean_for("worklist", fixture)
         w(
@@ -90,7 +89,7 @@ def main() -> int:
     # One crate's worth of bodies in a single timed run: what a resident GPU
     # batch would receive.
     for group in ("round_robin", "worklist"):
-        est = estimates.get(("crate_batch", "", group))
+        est = estimates.get(("crate_batch", group))
         if est:
             w(f"| all fixtures as one batch ({group}) | {sum(r['nodes'] for r in rounds.values())} | | | | "
               f"{fmt(est['mean']['point_estimate'])} | |")
@@ -101,7 +100,7 @@ def main() -> int:
     w("")
     w("| fixture | ns per node, round-robin | ns per node, worklist |")
     w("|---|---:|---:|")
-    for fixture, r in rounds.items():
+    for fixture, r in sorted(rounds.items()):
         rr = mean_for("round_robin", fixture)
         wl = mean_for("worklist", fixture)
         nodes = r["nodes"]

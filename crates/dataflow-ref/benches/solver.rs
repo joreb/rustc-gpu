@@ -85,12 +85,13 @@ fn shapes(cfgs: &[(&fixtures::Fixture, Cfg)]) -> serde_json::Value {
 }
 
 fn main() {
-    let cfgs: Vec<(&'static fixtures::Fixture, Cfg)> = fixtures::FIXTURES
-        .iter()
-        .map(|f| (f, build(f)))
-        .collect();
+    let cfgs: Vec<(&'static fixtures::Fixture, Cfg)> =
+        fixtures::FIXTURES.iter().map(|f| (f, build(f))).collect();
 
-    assert!(!cfgs.is_empty(), "no fixtures; run scripts/gen-bench-fixtures.py");
+    assert!(
+        !cfgs.is_empty(),
+        "no fixtures; run scripts/gen-bench-fixtures.py"
+    );
 
     println!("\nrounds to fixed point, over real MIR shapes:");
     println!(
@@ -104,14 +105,13 @@ fn main() {
         total_blocks += cfg.len();
         println!(
             "{:<38} {:>6} {:>9} {:>9} {:>7}",
-            f.label,
-            r["nodes"],
-            r["universe"],
-            r["round_robin_rounds"],
-            r["worklist_visits"]
+            f.label, r["nodes"], r["universe"], r["round_robin_rounds"], r["worklist_visits"]
         );
     }
-    println!("{:<38} {:>6} total nodes\n", "batch (all fixtures)", total_blocks);
+    println!(
+        "{:<38} {:>6} total nodes\n",
+        "batch (all fixtures)", total_blocks
+    );
 
     if let Some(dir) = std::env::var_os("CRITERION_HOME") {
         let mut path = std::path::PathBuf::from(dir);
@@ -124,16 +124,17 @@ fn main() {
         }
     }
 
-    let mut c = Criterion::default()
-        .sample_size(30)
-        .configure_from_args();
+    let mut c = Criterion::default().sample_size(30).configure_from_args();
 
     for (name, solve) in [
         (
             "round_robin",
             solve_round_robin as fn(&Cfg) -> dataflow_ref::Solution,
         ),
-        ("worklist", solve_worklist as fn(&Cfg) -> dataflow_ref::Solution),
+        (
+            "worklist",
+            solve_worklist as fn(&Cfg) -> dataflow_ref::Solution,
+        ),
     ] {
         let mut group = c.benchmark_group(name);
         for (f, cfg) in &cfgs {
