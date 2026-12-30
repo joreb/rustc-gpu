@@ -9,6 +9,15 @@
 #
 # The script refuses to pretend: if no hardware Vulkan device appears, it prints
 # that and stops rather than measuring the CPU twice.
+#
+# That check is the important line. On the first rented pod (RTX 2000 Ada,
+# driver 595.112.13, CUDA 12.8 devel Ubuntu 24.04 image) the driver's ICD was
+# already mounted and found by the loader, and still could not initialise:
+# vk_icdNegotiateLoaderICDInterfaceVersion returned VK_ERROR_INITIALIZATION_FAILED
+# for every version, because libnvidia-glcore wants the X-server symbol
+# miCreateDefColormap. `vulkaninfo` saw only llvmpipe and the script exited here,
+# before the build. See docs/m2-gpu.md. Run this probe on any new pod image
+# first; a build that follows a failed probe buys nothing.
 set -euo pipefail
 
 TOOLCHAIN="${TOOLCHAIN:-1.99.1}"
