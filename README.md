@@ -13,18 +13,23 @@ Rust *to* GPU targets). This one uses the GPU to compile Rust *faster*.
 
 ## Status
 
-Stage M0: the oracle exists, and nothing runs on a GPU yet.
+Stage M1: measured, and the answer is no for the pass we expected.
 
 | Component | State |
 |---|---|
 | `dataflow-ref`: dense bitset fixed-point solver, two solvers, differential tests against a naive set implementation | implemented, tested |
 | Random CFG generator for differential testing | implemented |
-| Profiling `rustc` to find GPU-shaped hotspots | not started |
-| `wgpu` kernel for one dataflow pass | not started |
+| Criterion benchmark on real MIR shapes, rounds to fixed point | implemented, [baseline](docs/bench-baseline.md) |
+| Profiling `rustc` on 18 crates with `-Zself-profile` | done, [table](docs/m1-profile.md) |
+| `wgpu` kernel for one dataflow pass | deferred: the pass is 0.14% of compile time |
 | Offline driver over `-Z dump-mir` | not started |
+| GPU reachable from `wgpu` on the measurement machine | none, only a software adapter |
 
-Nothing in this repository claims a speedup yet. When there is one, it will
-have a number, a graph size and the transfer cost attached.
+The headline number, and the reason there is no kernel yet: the four dense
+bitset dataflow problems in the borrow checker are **0.14% of a compile**, median
+over 18 crates, max 0.62%. An infinitely fast kernel there saves 0.14% of a
+build while still paying the transfer. The design notes say what would change
+that, and nothing in the measurement does.
 
 ## Why a CPU reference first
 
@@ -51,12 +56,24 @@ a memory-bound kernel, and a mid-range GPU has far more memory bandwidth than a
 CPU. Whether the win survives the PCIe transfer is the entire question, and it
 is answerable with one benchmark.
 
+It has now been answered for this compiler: the pass is too small a slice of
+the build for the transfer to matter either way. See
+[docs/design.md](docs/design.md) and [docs/m1-profile.md](docs/m1-profile.md).
+
 ## Prior art
 
 - [HECer/Rust-Compiler-GPU-Accelerated](https://github.com/HECer/Rust-Compiler-GPU-Accelerated),
   an experimental GPU-assisted Rust compiler with RTX 5090 benchmarks, active
   since November 2026. It is the closest work. This project either reproduces
   its findings on separate hardware or reports where they do not hold.
+- [danusha2345/gpurustc](https://github.com/danusha2345/gpurustc), a
+  `RUSTC_WRAPPER` that lexes Rust on CUDA and codegens a supported subset of MIR
+  to x86-64 on the GPU. Its own README claims large throughput multiples on
+  synthetic function sets and offloads 12 to 628 functions per real repository,
+  falling back to `rustc` for the rest. Those are its claims, not measurements
+  made here; the scope differs from this project, which asks whether a whole
+  compile gets faster, not how fast a kernel can process functions it was
+  handed.
 - [Rust-GPU](https://github.com/Rust-GPU) compiles Rust to GPU, which is a
   different problem.
 - `rustc_codegen_cranelift` is the precedent for a swappable codegen backend,
@@ -68,6 +85,16 @@ is answerable with one benchmark.
 cargo test
 cargo clippy --all-targets -- -D warnings
 cargo fmt --check
+cargo bench --bench solver     # solver timings on real MIR shapes
+```
+
+Measurement scripts, for reproducing the profile table:
+
+```sh
+cargo build --release -p profile-reader
+python3 scripts/collect-mir-shapes.py      # MIR sizes per crate
+python3 scripts/self-profile-crates.py     # pass times per crate
+python3 scripts/render-m1-profile.py       # docs/m1-profile.md
 ```
 
 ## License

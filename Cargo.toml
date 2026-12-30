@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/dataflow-ref"]
+members = ["crates/dataflow-ref", "tools/profile-reader"]
 
 [workspace.package]
 edition = "2021"
