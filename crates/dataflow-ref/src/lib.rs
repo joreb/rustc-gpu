@@ -33,6 +33,28 @@ impl BitSet {
         self.bits
     }
 
+    /// The raw 64-bit words, least significant word first.
+    ///
+    /// Exposed so a GPU port can upload a set without a conversion step and
+    /// return one without losing the padding bits.
+    pub fn words(&self) -> &[u64] {
+        &self.words
+    }
+
+    /// Rebuilds a set from raw words. `words` must be `bits.div_ceil(64)` long.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `words` has the wrong length for `bits`.
+    pub fn from_words(words: Vec<u64>, bits: usize) -> Self {
+        assert_eq!(
+            words.len(),
+            bits.div_ceil(64),
+            "word count does not match the universe"
+        );
+        Self { words, bits }
+    }
+
     /// Adds `fact`.
     #[inline]
     pub fn insert(&mut self, fact: u32) {
@@ -153,6 +175,16 @@ impl Cfg {
     /// Predecessors of `node`.
     pub fn pred(&self, node: usize) -> &[u32] {
         &self.pred[node]
+    }
+
+    /// The gen set of `node`: facts every path into the node carries.
+    pub fn gen(&self, node: usize) -> &BitSet {
+        &self.gen[node]
+    }
+
+    /// The kill set of `node`: facts the node's transfer function removes.
+    pub fn kill(&self, node: usize) -> &BitSet {
+        &self.kill[node]
     }
 
     /// Transfers `in` to `out` for `node`, returning the new `out`.
